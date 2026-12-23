@@ -98,7 +98,7 @@ function start(canvas, count, total) {
     bins.forEach((b, k) => { g.fillStyle = `rgba(${P.sand},${(k + .6) / 6})`; for (let i = 0; i < b.length; i += 4) g.fillRect(b[i], b[i + 1], b[i + 2], b[i + 3]); });
   }
   const loop = (ms) => { frame(ms / 1000 + 20); raf = on && !still.matches && !document.hidden ? requestAnimationFrame(loop) : 0; };
-  const wake = () => { if (!raf && on && !still.matches && !document.hidden) raf = requestAnimationFrame(loop); };
+  const wake = () => { if (!raf && Y && on && !still.matches && !document.hidden) raf = requestAnimationFrame(loop); };
   const size = new ResizeObserver(() => { if (setup()) { frame(performance.now() / 1000 + 20); wake(); } }), view = new IntersectionObserver(([e]) => { on = e.isIntersecting; wake(); });
   size.observe(canvas); view.observe(canvas); document.addEventListener("visibilitychange", wake); still.addEventListener("change", wake);
   stop = () => { cancelAnimationFrame(raf); on = false; size.disconnect(); view.disconnect(); document.removeEventListener("visibilitychange", wake); still.removeEventListener("change", wake); };

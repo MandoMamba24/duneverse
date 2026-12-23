@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const D = window.DATA, $ = (s) => document.querySelector(s), main = $("#main");
-const SECTIONS = [["journal", "Journal"], ["characters", "Characters"], ["web", "Web"], ["map", "Map"], ["journeys", "Journeys"]];
+const SECTIONS = [["journal", "Journal"], ["characters", "Characters"], ["web", "Web"], ["map", "Map"], ["journeys", "Journeys"], ["glossary", "Glossary"], ["timeline", "Timeline"]];
 const store = { get(k) { try { return localStorage.getItem("sandmark." + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem("sandmark." + k, v); } catch {} } };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 let limit = -1, route = location.hash.slice(1);
@@ -175,12 +175,23 @@ function journeys(id) {
   return head("Journeys", "Follow one person’s travels, chapter by chapter.") + `<div class="wrap">${soon()}<div class="chips">${ts.map((t) => `<a class="btn" href="#journeys/${t.who}" ${t === j ? 'aria-current="true"' : ""}>${esc(name(t.who))}</a>`).join("")}</div>
   <h2>${esc(name(j.who))}</h2><ol class="stops">${j.stops.map((s) => { const p = pl.find((x) => x.id === s.place); return `<li class="${s.status}"><h3><a href="#map/${p.id}">${esc(p.name)}</a></h3>${esc(s.text)} ${cite(s.at)}${STATUS[s.status] ? `<br><span class="small muted">${STATUS[s.status]}</span>` : ""}</li>`; }).join("")}</ol></div>`;
 }
+const terms = () => upTo(D.glossary).map((g) => ({ ...g, facts: upTo(g.facts) }));
+function glossary() {
+  const ts = terms(); if (!ts.length) return missing();
+  return head("Glossary", "Plain meanings for the words met so far.") + `<div class="wrap">${soon()}<label class="find" for="find">Find a word</label><input id="find" type="search" autocomplete="off"><p class="muted" id="none" hidden>No match in what you’ve read so far.</p><dl class="terms">${ts.map((g) => `<div data-name="${esc(g.term.toLowerCase().replace(/’/g, "'"))}"><dt>${esc(g.term)}</dt>${g.facts.map((f) => `<dd>${esc(f.text)} ${cite(f.at)}</dd>`).join("")}</div>`).join("")}</dl></div>`;
+}
+function timeline() {
+  const es = D.timeline.map((e) => ({ ...e, events: upTo(e.events) })).filter((e) => e.events.length); if (!es.length) return missing();
+  return head("Timeline", "What happened when, in the order it took place rather than the order you read it.") + `<div class="wrap">${soon()}${es.map((e) => `<h2>${esc(e.name)}</h2><ol class="stops">${e.events.map((x) => `<li><h3>${esc(x.when)}</h3>${esc(x.text)} ${x.src ? `<span class="cite">${esc(D.titles.bk1)} glossary</span>` : cite(x.at)}</li>`).join("")}</ol>`).join("")}</div>`;
+}
 const missing = () => head("Nothing here yet", 'There’s nothing to show at your bookmark. <a href="#journal">Go to the journal</a>.');
 
-const VIEWS = { journal, characters, web, map, journeys };
+const VIEWS = { journal, characters, web, map, journeys, glossary, timeline };
 function draw(moved) {
   const [s, id] = route.split("/"), sec = VIEWS[s] ? s : "journal";
-  $("#nav").innerHTML = SECTIONS.map(([k, v]) => `<a href="#${k}" ${k === sec ? 'aria-current="page"' : ""}>${v}</a>`).join("");
+  // Phones show the first four; the rest sit under More. Wide screens show all of them.
+  const tab = ([k, v]) => `<a href="#${k}" ${k === sec ? 'aria-current="page"' : ""}>${v}</a>`, late = SECTIONS.slice(4).some(([k]) => k === sec);
+  $("#nav").innerHTML = SECTIONS.slice(0, 4).map(tab).join("") + `<button id="more" type="button" aria-expanded="false" aria-controls="rest" ${late ? 'class="here"' : ""}>${late ? SECTIONS.find(([k]) => k === sec)[1] : "More"}</button><div id="rest">${SECTIONS.slice(4).map(tab).join("")}</div>`;
   document.title = `${SECTIONS.find(([k]) => k === sec)[1]} | DuneVerse`;
   const mark = $("#mark"); mark.textContent = limit < 0 ? "Set bookmark" : split(D.units[limit].id).map((x, i) => i ? x.replace("chapter", "ch.") : x.replace(/^Dune /, "")).join(", ");
   mark.setAttribute("aria-label", "Change bookmark. " + mark.textContent);
@@ -205,7 +216,10 @@ const themeLabel = () => { $("#theme").textContent = dark() ? "Day" : "Night"; $
 $("#theme").onclick = () => { const t = dark() ? "light" : "dark"; document.documentElement.dataset.theme = t; store.set("theme", t); themeLabel(); Scene.refresh(); };
 $("#mark").onclick = ask;
 main.addEventListener("click", (e) => { const b = e.target.closest("[data-kind]"); if (b) { kind = b.dataset.kind; const y = scrollY; draw(); scrollTo(0, y); main.querySelector(`[data-kind="${kind}"]`)?.focus({ preventScroll: true }); } });
-main.addEventListener("input", (e) => { if (e.target.id !== "find") return; const q = e.target.value.trim().toLowerCase(); main.querySelectorAll("[data-name]").forEach((li) => { li.hidden = !li.dataset.name.includes(q); }); });
+main.addEventListener("input", (e) => { if (e.target.id !== "find") return; const q = e.target.value.trim().toLowerCase().replace(/’/g, "'"); let hits = 0; main.querySelectorAll("[data-name]").forEach((li) => { li.hidden = !li.dataset.name.includes(q); hits += !li.hidden; }); const none = $("#none"); if (none) none.hidden = hits > 0; });
+const more = (open) => { const b = $("#more"); if (b) b.setAttribute("aria-expanded", open); };
+document.addEventListener("click", (e) => more(!!e.target.closest("#more") && $("#more").getAttribute("aria-expanded") !== "true"));
+addEventListener("keydown", (e) => { if (e.key === "Escape" && $("#more").getAttribute("aria-expanded") === "true") { more(false); $("#more").focus(); } });
 // Move between pages ourselves, so links also work in viewers that block address changes.
 function go(to) { route = to; draw(true); try { history.pushState(null, "", "#" + to); } catch {} }
 document.addEventListener("click", (e) => {

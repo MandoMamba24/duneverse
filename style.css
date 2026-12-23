@@ -76,3 +76,8 @@ dialog .btn{width:100%;margin-top:.7rem;min-height:48px}
 @media(min-width:1000px){.clans{columns:2;column-gap:3rem}.clan{break-inside:avoid}}
 .trees+.trees{margin-top:1.4rem}.trees path{fill:none;stroke-width:2.5}.trees .tie{font-size:12.5px;fill:var(--soft)}
 @media(max-width:480px){.top .brand{font-size:1.15rem}.top .tools{gap:.35rem}.top .tools button{padding-left:.55rem;padding-right:.55rem;font-size:.82rem}}
+.terms{margin:0;columns:20rem 2;column-gap:3rem}.terms>div{break-inside:avoid;border-top:1px solid var(--line);padding:.75rem 0}.terms dt{font:600 1.1rem/1.35 var(--serif)}.terms dd{margin:.15rem 0 0}
+nav button{flex:1;min-height:56px;padding:0;border:0;border-top:3px solid transparent;background:none;color:var(--soft);font:500 .78rem var(--sans);cursor:pointer}nav button.here{color:var(--accent);border-color:var(--accent)}
+#rest{display:none}#more[aria-expanded=true]+#rest{display:grid;position:absolute;right:.6rem;bottom:calc(100% + .6rem);min-width:11rem;background:var(--raise);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 6px 24px #0003}
+#rest a{min-height:52px;place-items:center start;padding:0 1.1rem;font-size:1rem;border-top:0}#rest a+a{border-top:1px solid var(--line)}
+@media(min-width:800px){#more{display:none}#rest,#more[aria-expanded=true]+#rest{display:contents}#rest a,#rest a+a{min-height:44px;padding:0 .8rem;font-size:.95rem;place-items:center;border-top:0}}
