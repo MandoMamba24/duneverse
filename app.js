@@ -7,6 +7,9 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 let limit = -1, route = location.hash.slice(1);
 { const m = store.get("mark"); if (m === "all") limit = D.horizon; else if (m !== null) { const i = D.units.findIndex((u) => u.id === m); if (i >= 0) limit = i; } }
 
+const { drawn, credit, face } = window.FACES(D, () => limit);
+let clips = 0;
+
 // Everything drawn on the page passes through these filters.
 const upTo = (rows) => rows.filter((r) => r.h <= limit);
 const people = () => upTo(D.characters).map((p) => ({ ...p, facts: upTo(p.facts) }));
@@ -38,17 +41,17 @@ function journal() {
 
 function characters(id) {
   const ps = people();
-  if (!id) return head("Characters", "Everyone met so far, in order of appearance.") + `<div class="wrap">${soon()}<label class="find" for="find">Find someone</label><input id="find" type="search" autocomplete="off"><ul class="people">${ps.map((p) => `<li data-name="${esc(p.name.toLowerCase())}"><a href="#characters/${p.id}"><span class="seal" aria-hidden="true">${esc(initials(p.name))}</span><span><h3>${esc(p.name)}</h3><span class="small muted">First seen in ${esc(long(p.first))}</span></span></a></li>`).join("")}</ul></div>`;
+  if (!id) return head("Characters", "Everyone met so far, in order of appearance.") + `<div class="wrap">${soon()}<label class="find" for="find">Find someone</label><input id="find" type="search" autocomplete="off"><ul class="people">${ps.map((p) => `<li data-name="${esc(p.name.toLowerCase())}"><a href="#characters/${p.id}"><span class="seal" aria-hidden="true">${face(p.id) || esc(initials(p.name))}</span><span><h3>${esc(p.name)}</h3><span class="small muted">First seen in ${esc(long(p.first))}</span></span></a></li>`).join("")}</ul></div>`;
   const p = ps.find((x) => x.id === id); if (!p) return missing();
   const ls = links().filter((r) => r.a === id || r.b === id), ns = notes().filter((n) => mentions(p, n.text)), trip = trips().some((j) => j.who === id);
-  return head(p.name, `First seen in ${esc(long(p.first))}.`) + `<div class="wrap split"><section><h2>What we know</h2>${factList(p.facts)}<h2>Notes</h2>${ns.length ? ns.map(noteHTML).join("") : '<p class="muted">No notes mention this character yet.</p>'}</section>
+  return head(p.name, `First seen in ${esc(long(p.first))}.`) + `<div class="wrap split"><section>${drawn(id) ? `<figure class="who">${face(id)}<figcaption class="small muted">${esc(credit(id))}</figcaption></figure>` : ""}<h2>What we know</h2>${factList(p.facts)}<h2>Notes</h2>${ns.length ? ns.map(noteHTML).join("") : '<p class="muted">No notes mention this character yet.</p>'}</section>
   <section><h2>Connections</h2>${relList(id, ls, ps)}<div class="chips"><a class="btn" href="#web/${id}">See in the web</a>${trip ? `<a class="btn" href="#journeys/${id}">Follow the journey</a>` : ""}<a class="btn" href="#characters">All characters</a></div></section></div>`;
 }
 const relList = (id, ls, ps) => ls.length ? `<ul class="facts">${ls.map((r) => { const o = ps.find((x) => x.id === (r.a === id ? r.b : r.a)); return `<li class="${r.basis}"><a href="#characters/${o.id}">${esc(o.name)}</a><br>${esc(r.a === id ? r.b_is : r.a_is)} ${cite(r.at)}</li>`; }).join("")}</ul>` : '<p class="muted">No connections recorded yet.</p>';
 
 const KINDS = { family: "Family", service: "Service", bond: "Teaching and friendship", rivalry: "Conflict" };
 const ORDER = ["Atreides household", "Fremen", "Harkonnens", "Imperial court", "Bene Gesserit", "Guild and Tleilaxu", "Smugglers", "Others"];
-const node = (p, x, y, r = 25, guest = false) => `<a href="#web/${p.id}" aria-label="${esc(p.name)}"><circle cx="${x}" cy="${y}" r="${r}" ${guest ? 'fill="var(--bg)" stroke="var(--soft)" stroke-width="2"' : 'fill="var(--dune2)" stroke="var(--bg)" stroke-width="4"'}/><text x="${x}" y="${y + 5}" text-anchor="middle" font-size="15" font-weight="600">${esc(initials(p.name))}</text><text x="${x}" y="${y + r + 17}" text-anchor="middle" font-size="14" stroke="var(--bg)" stroke-width="5" paint-order="stroke">${esc(p.short || p.name)}</text></a>`;
+const node = (p, x, y, r = 25, guest = false) => `<a href="#web/${p.id}" aria-label="${esc(p.name)}"><circle cx="${x}" cy="${y}" r="${r}" ${guest ? 'fill="var(--bg)" stroke="var(--soft)" stroke-width="2"' : 'fill="var(--dune2)" stroke="var(--bg)" stroke-width="4"'}/><text x="${x}" y="${y + 5}" text-anchor="middle" font-size="15" font-weight="600">${drawn(p.id) ? "" : esc(initials(p.name))}</text>${drawn(p.id) ? `<svg x="${x - r + 2}" y="${y - r + 2}" width="${2 * r - 4}" height="${2 * r - 4}" class="mini"><defs><clipPath id="round-${p.id}-${++clips}" ><circle cx="${r - 2}" cy="${r - 2}" r="${r - 2}"/></clipPath></defs><g clip-path="url(#round-${p.id}-${clips})">${face(p.id).replace("<svg", `<svg width="${2 * r - 4}" height="${2 * r - 4}"`)}</g></svg>` : ""}<text x="${x}" y="${y + r + 17}" text-anchor="middle" font-size="14" stroke="var(--bg)" stroke-width="5" paint-order="stroke">${esc(p.short || p.name)}</text></a>`;
 const line = (r, a, b) => `<line class="${r.type}" x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke-width="2.5" ${r.basis === "said" ? 'stroke-dasharray="7 6"' : ""}/>`;
 
 // Family links, read the same way whichever side they were written from.
