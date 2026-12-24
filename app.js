@@ -28,13 +28,37 @@ const mentions = (p, text) => p.name.split(/\s/).filter((w) => !/^(Lady|Duke|Dr\
 const noteHTML = (n) => `<article class="note"><div>${cite(n.about)}${n.looking_back ? '<span class="tag">Looking back</span>' : ""}${n.prediction ? '<span class="tag">Prediction</span>' : ""}</div><blockquote>${esc(n.text)}</blockquote><div class="small muted">${esc(n.date)}</div></article>`;
 const soon = () => limit > D.filled ? `<p class="small muted">Filled in through ${esc(long(D.units[D.filled].id))} so far.</p>` : "";
 
-function journal() {
+// "Previously" opens by itself after a week away and stays that way for the rest of the visit.
+const WEEK = 7 * 864e5, VISIT = 36e5;
+let prevOpen = false;
+function visit() {
+  const now = Date.now(), seen = +store.get("seen"), back = +store.get("back");
+  const returned = seen > 0 && now - seen >= WEEK;
+  if (returned) store.set("back", now);
+  if (returned || (back > 0 && now - back < VISIT)) prevOpen = true;
+  store.set("seen", now);
+  return returned;
+}
+// The last three finished chapters, oldest first, so it reads as a story.
+function previously() {
+  const rows = upTo(D.recaps).slice(-3), ps = people(); if (!rows.length) return "";
+  return `<div class="wrap"><section class="prev"><details id="prev" ${prevOpen ? "open" : ""}><summary><h2>Previously</h2><span class="small muted">Last ${rows.length > 1 ? rows.length + " chapters" : "chapter"}<i aria-hidden="true"></i></span></summary><ol>${rows.map((x) => `<li><h3>${esc(long(x.at))}</h3><p>${esc(x.text)}</p><div class="cast">${x.who.map((w) => ps.find((p) => p.id === w)).filter(Boolean).map((p) => `<a href="#characters/${p.id}" aria-label="${esc(p.name)}" title="${esc(p.name)}">${face(p.id) || esc(initials(p.name))}</a>`).join("")}</div></li>`).join("")}</ol></details></section></div>`;
+}
+
+const NEWEST = 5;
+function allNotes() {
+  const ns = notes(), at = (id) => ns.filter((n) => n.about === id); if (!ns.length) return missing();
+  return head("All notes", `${ns.length} ${ns.length > 1 ? "notes" : "note"}, in chapter order.`) + `<div class="wrap"><p><a class="btn" href="#journal">Back to the journal</a></p>${Object.keys(D.titles).map((b) => [b, D.units.filter((u) => u.id.startsWith(b + ":") && at(u.id).length)]).filter(([, us]) => us.length).map(([b, us]) => `<h2>${esc(D.titles[b])}</h2>${us.map((u) => { const t = split(u.id)[1]; return `<h3 class="chap">${esc(t[0].toUpperCase() + t.slice(1))}</h3>${at(u.id).map(noteHTML).join("")}`; }).join("")}`).join("")}</div>`;
+}
+
+function journal(id) {
+  if (id === "notes") return allNotes();
   const ns = notes().slice().reverse(), seen = D.units.slice(0, limit + 1);
   const total = D.units.reduce((a, u) => a + u.words, 0), done = seen.reduce((a, u) => a + u.words, 0);
   const groups = Object.keys(D.titles).map((b) => [b, seen.filter((u) => u.id.startsWith(b + ":"))]).filter(([, us]) => us.length);
   const row = (u) => { const t = split(u.id)[1].replace("chapter ", ""), n = isNaN(t); return `<li><span class="num">${n ? "·" : t}</span><span>${n ? esc(t[0].toUpperCase() + t.slice(1)) : u.finder ? esc(u.finder) : '<span class="muted">Not described yet</span>'}</span><span class="small muted">${Math.max(1, Math.round(u.words / 250))} min</span></li>`; };
-  return head("Notes in the sand", `Thoughts on the series, kept chapter by chapter. Showing everything through ${esc(long(D.units[limit].id))}.`, true) +
-  `<div class="wrap split"><section><h2>Notes</h2>${ns.length ? ns.map(noteHTML).join("") : '<div class="empty"><p>No notes yet.</p><p class="muted">Send Claude a message such as <code>bk1:3, here’s what I thought…</code> and it will appear here, word for word.</p></div>'}</section>
+  return head("Notes in the sand", `Thoughts on the series, kept chapter by chapter. Showing everything through ${esc(long(D.units[limit].id))}.`, true) + previously() +
+  `<div class="wrap split"><section><h2>Notes</h2>${ns.length ? ns.slice(0, NEWEST).map(noteHTML).join("") + (ns.length > NEWEST ? `<p><a class="btn" href="#journal/notes">Show all ${ns.length} notes</a></p>` : "") : '<div class="empty"><p>No notes yet.</p><p class="muted">Send Claude a message such as <code>bk1:3, here’s what I thought…</code> and it will appear here, word for word.</p></div>'}</section>
   <section><h2>Progress</h2><p>${limit + 1} of ${D.units.length} chapters, ${Math.round(done / total * 100)}% by length. Each one leaves a footprint in the sand above.</p>
   <h2>Find your chapter</h2>${groups.map(([b, us], i) => `<details ${i ? "" : "open"}><summary><span>${esc(D.titles[b])}</span><span class="small muted">${us.length} sections</span></summary><ul class="rows">${us.map(row).join("")}</ul></details>`).join("")}</section></div>`;
 }
@@ -232,5 +256,8 @@ document.addEventListener("click", (e) => {
 });
 for (const ev of ["hashchange", "popstate"]) addEventListener(ev, () => { const to = location.hash.slice(1); if (to !== route) { route = to; draw(true); } });
 addEventListener("keydown", (e) => { if (e.metaKey || e.ctrlKey || e.altKey || $("#ask").open || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; const s = SECTIONS[e.key - 1]; if (s) go(s[0]); });
-themeLabel(); draw();
+main.addEventListener("toggle", (e) => { if (e.target.id === "prev") prevOpen = e.target.open; }, true);
+// Phones keep a page alive for days, so coming back to it counts as a visit too.
+document.addEventListener("visibilitychange", () => { if (document.hidden) store.set("seen", Date.now()); else if (visit() && limit >= 0 && !$("#ask").open && (route === "" || route === "journal")) draw(); });
+visit(); themeLabel(); draw();
 })();
